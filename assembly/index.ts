@@ -82,12 +82,42 @@ export function generateTriangleWave(
 
 // White noise (random values)
 export function generateWhiteNoise(volume: f32): void {
-  // Simple deterministic pseudo-random using sine
-  // For better randomness in AssemblyScript without external libs
   for (let i: i32 = 0; i < BUFFER_SIZE; i++) {
     // Generate pseudo-random using sine of large number
-    // This is deterministic but sounds like noise
     const random: f32 = Mathf.abs(Mathf.sin(f32(i) * 1000.0)) * 2.0 - 1.0;
     buffer[i] = random * volume;
+  }
+}
+
+// Pulse wave with variable width (added effect)
+export function generatePulseWave(
+  frequency: f32,
+  dutyCycle: f32,  // 0.0 to 1.0
+  sampleRate: f32,
+  volume: f32
+): void {
+  const period: f32 = sampleRate / frequency;
+  const pulseWidth: f32 = period * dutyCycle;
+  
+  for (let i: i32 = 0; i < BUFFER_SIZE; i++) {
+    const phase: f32 = f32(i) % period;
+    buffer[i] = (phase < pulseWidth ? 1.0 : -1.0) * volume;
+  }
+}
+
+// FM Synthesis (added effect)
+export function generateFMWave(
+  carrierFreq: f32,
+  modFreq: f32,
+  modIndex: f32,
+  sampleRate: f32,
+  volume: f32
+): void {
+  for (let i: i32 = 0; i < BUFFER_SIZE; i++) {
+    const t: f32 = f32(i) / sampleRate;
+    // Modulator signal
+    const modulator: f32 = Mathf.sin(2.0 * Mathf.PI * modFreq * t) * modIndex;
+    // Carrier signal modulated by modulator
+    buffer[i] = Mathf.sin(2.0 * Mathf.PI * carrierFreq * t + modulator) * volume;
   }
 }

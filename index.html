@@ -5,70 +5,153 @@
     body {
       font-family: system-ui, sans-serif;
       padding: 20px;
-      max-width: 600px;
+      max-width: 800px;
       margin: 0 auto;
+      background: #1a1a2e;
+      color: #eee;
+    }
+    h2 {
+      color: #00d4ff;
     }
     .controls {
-      background: #f0f0f0;
+      background: #16213e;
       padding: 20px;
-      border-radius: 8px;
+      border-radius: 12px;
       margin: 20px 0;
+      box-shadow: 0 4px 6px rgba(0,0,0,0.3);
+    }
+    .control-group {
+      margin: 20px 0;
+      padding: 15px;
+      background: #0f3460;
+      border-radius: 8px;
     }
     select, button {
       font-size: 16px;
-      padding: 8px 16px;
+      padding: 10px 20px;
       margin: 5px;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    select {
+      background: #e94560;
+      color: white;
+    }
+    button {
+      background: #00d4ff;
+      color: #1a1a2e;
+      font-weight: bold;
+    }
+    button:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 4px 8px rgba(0,0,0,0.3);
     }
     input[type="range"] {
-      width: 200px;
+      width: 250px;
       margin: 0 10px;
+      cursor: pointer;
     }
-    .volume-control {
+    .volume-control, .frequency-control, .fm-control, .pulse-control {
       display: flex;
       align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
       margin: 15px 0;
-    }
-    .frequency-control {
-      margin: 15px 0;
-    }
-    #status {
-      color: green;
-      font-weight: bold;
     }
     label {
       font-weight: bold;
-      margin-right: 10px;
+      min-width: 120px;
+      color: #00d4ff;
+    }
+    .value-display {
+      background: #0f3460;
+      padding: 4px 12px;
+      border-radius: 20px;
+      font-family: monospace;
+      min-width: 60px;
+      text-align: center;
+    }
+    #status {
+      color: #00d4ff;
+      font-weight: bold;
+      margin-top: 20px;
+      text-align: center;
+    }
+    hr {
+      border-color: #0f3460;
+      margin: 20px 0;
+    }
+    .note {
+      font-size: 12px;
+      color: #888;
+      margin-top: 5px;
     }
   </style>
 </head>
 <body>
-  <h2>🎵 WASM Audio Synthesizer</h2>
+  <h2>🎵 WASM Advanced Synthesizer</h2>
   
   <div class="controls">
-    <div class="frequency-control">
-      <label>Frequency (Hz):</label>
-      <input type="range" id="frequencySlider" min="20" max="2000" step="1" value="440">
-      <span id="frequencyValue">440 Hz</span>
+    <!-- Basic Controls -->
+    <div class="control-group">
+      <h3>🎛️ Basic Controls</h3>
+      <div class="frequency-control">
+        <label>Frequency (Hz):</label>
+        <input type="range" id="frequencySlider" min="20" max="2000" step="1" value="440">
+        <span id="frequencyValue" class="value-display">440 Hz</span>
+      </div>
+
+      <div class="volume-control">
+        <label>Volume:</label>
+        <input type="range" id="volumeSlider" min="0" max="1" step="0.01" value="0.5">
+        <span id="volumeValue" class="value-display">50%</span>
+      </div>
+
+      <div>
+        <label>Waveform:</label>
+        <select id="waveformSelect">
+          <option value="sine">🔊 Sine Wave (Pure tone)</option>
+          <option value="square">⬛ Square Wave (Retro/8-bit)</option>
+          <option value="sawtooth">🪚 Sawtooth Wave (Brassy)</option>
+          <option value="triangle">📐 Triangle Wave (Softer)</option>
+          <option value="noise">🎲 White Noise (Static)</option>
+          <option value="pulse">⚡ Pulse Wave (Variable width)</option>
+          <option value="fm">🎹 FM Synthesis (Metallic/Bell)</option>
+        </select>
+      </div>
     </div>
 
-    <div class="volume-control">
-      <label>Volume:</label>
-      <input type="range" id="volumeSlider" min="0" max="1" step="0.01" value="0.5">
-      <span id="volumeValue">50%</span>
+    <!-- FM Synthesis Controls (shown only when FM selected) -->
+    <div id="fmControls" class="control-group" style="display: none;">
+      <h3>🎛️ FM Synthesis Parameters</h3>
+      <div class="fm-control">
+        <label>Modulator Frequency:</label>
+        <input type="range" id="modFreqSlider" min="20" max="1000" step="1" value="120">
+        <span id="modFreqValue" class="value-display">120 Hz</span>
+      </div>
+      <div class="fm-control">
+        <label>Modulation Index:</label>
+        <input type="range" id="modIndexSlider" min="0" max="20" step="0.5" value="5">
+        <span id="modIndexValue" class="value-display">5.0</span>
+      </div>
+      <div class="note">💡 FM creates complex overtones: try 440Hz carrier, 120Hz modulator, index 5-10 for bell sounds!</div>
     </div>
 
-    <div>
-      <label>Waveform:</label>
-      <select id="waveformSelect">
-        <option value="sine">🔊 Sine Wave (Pure tone)</option>
-        <option value="square">⬛ Square Wave (Retro/8-bit)</option>
-        <option value="sawtooth">🪚 Sawtooth Wave (Brassy)</option>
-        <option value="triangle">📐 Triangle Wave (Softer)</option>
-        <option value="noise">🎲 White Noise (Static)</option>
-      </select>
+    <!-- Pulse Wave Controls (shown only when Pulse selected) -->
+    <div id="pulseControls" class="control-group" style="display: none;">
+      <h3>🎛️ Pulse Wave Parameters</h3>
+      <div class="pulse-control">
+        <label>Duty Cycle:</label>
+        <input type="range" id="dutyCycleSlider" min="0.05" max="0.95" step="0.01" value="0.5">
+        <span id="dutyCycleValue" class="value-display">50%</span>
+      </div>
+      <div class="note">💡 50% = Square wave, lower values = thinner/nasally sound</div>
     </div>
 
-    <div style="margin-top: 20px;">
+    <!-- Playback Controls -->
+    <div style="margin-top: 20px; text-align: center;">
       <button id="playBtn">▶ Play (5 seconds)</button>
       <button id="playLoopBtn">🔄 Play Continuous</button>
       <button id="stopBtn">⏹️ Stop</button>
@@ -111,6 +194,18 @@
     const playLoopBtn = document.getElementById("playLoopBtn");
     const stopBtn = document.getElementById("stopBtn");
     const statusEl = document.getElementById("status");
+    
+    // FM controls
+    const fmControls = document.getElementById("fmControls");
+    const modFreqSlider = document.getElementById("modFreqSlider");
+    const modFreqValue = document.getElementById("modFreqValue");
+    const modIndexSlider = document.getElementById("modIndexSlider");
+    const modIndexValue = document.getElementById("modIndexValue");
+    
+    // Pulse controls
+    const pulseControls = document.getElementById("pulseControls");
+    const dutyCycleSlider = document.getElementById("dutyCycleSlider");
+    const dutyCycleValue = document.getElementById("dutyCycleValue");
 
     // Update display values
     frequencySlider.addEventListener("input", () => {
@@ -121,34 +216,68 @@
       volumeValue.textContent = Math.round(volumeSlider.value * 100) + "%";
     });
 
+    modFreqSlider.addEventListener("input", () => {
+      modFreqValue.textContent = modFreqSlider.value + " Hz";
+    });
+
+    modIndexSlider.addEventListener("input", () => {
+      modIndexValue.textContent = modIndexSlider.value;
+    });
+
+    dutyCycleSlider.addEventListener("input", () => {
+      dutyCycleValue.textContent = Math.round(dutyCycleSlider.value * 100) + "%";
+    });
+
+    // Show/hide advanced controls based on waveform selection
+    waveformSelect.addEventListener("change", () => {
+      const waveform = waveformSelect.value;
+      fmControls.style.display = waveform === "fm" ? "block" : "none";
+      pulseControls.style.display = waveform === "pulse" ? "block" : "none";
+    });
+
     // Function to generate waveform using selected type
     function generateWaveform() {
       const frequency = parseFloat(frequencySlider.value);
       const volume = parseFloat(volumeSlider.value);
       const waveform = waveformSelect.value;
       
-      // Call the appropriate WASM function
-      switch(waveform) {
-        case "sine":
-          wasm.generateSineWave(frequency, SAMPLE_RATE, volume);
-          break;
-        case "square":
-          wasm.generateSquareWave(frequency, SAMPLE_RATE, volume);
-          break;
-        case "sawtooth":
-          wasm.generateSawtoothWave(frequency, SAMPLE_RATE, volume);
-          break;
-        case "triangle":
-          wasm.generateTriangleWave(frequency, SAMPLE_RATE, volume);
-          break;
-        case "noise":
-          wasm.generateWhiteNoise(volume);
-          break;
+      try {
+        // Call the appropriate WASM function
+        switch(waveform) {
+          case "sine":
+            wasm.generateSineWave(frequency, SAMPLE_RATE, volume);
+            break;
+          case "square":
+            wasm.generateSquareWave(frequency, SAMPLE_RATE, volume);
+            break;
+          case "sawtooth":
+            wasm.generateSawtoothWave(frequency, SAMPLE_RATE, volume);
+            break;
+          case "triangle":
+            wasm.generateTriangleWave(frequency, SAMPLE_RATE, volume);
+            break;
+          case "noise":
+            wasm.generateWhiteNoise(volume);
+            break;
+          case "pulse":
+            const dutyCycle = parseFloat(dutyCycleSlider.value);
+            wasm.generatePulseWave(frequency, dutyCycle, SAMPLE_RATE, volume);
+            break;
+          case "fm":
+            const modFreq = parseFloat(modFreqSlider.value);
+            const modIndex = parseFloat(modIndexSlider.value);
+            wasm.generateFMWave(frequency, modFreq, modIndex, SAMPLE_RATE, volume);
+            break;
+        }
+        
+        // Read samples from memory
+        const ptr = wasm.getBufferPointer();
+        return new Float32Array(wasm.memory.buffer, ptr, BUFFER_SIZE);
+      } catch (error) {
+        console.error("Error generating waveform:", error);
+        statusEl.textContent = "Error generating sound! Check console.";
+        return new Float32Array(BUFFER_SIZE); // Return silence
       }
-      
-      // Read samples from memory
-      const ptr = wasm.getBufferPointer();
-      return new Float32Array(wasm.memory.buffer, ptr, BUFFER_SIZE);
     }
 
     // Play function
@@ -156,40 +285,46 @@
       // Stop any currently playing audio
       stopAudio();
       
-      // Generate fresh samples based on current settings
-      const samples = generateWaveform();
-      
-      // Create audio context if needed
-      if (!currentAudioContext) {
-        currentAudioContext = new AudioContext({ sampleRate: SAMPLE_RATE });
+      try {
+        // Generate fresh samples based on current settings
+        const samples = generateWaveform();
+        
+        // Create audio context if needed
+        if (!currentAudioContext) {
+          currentAudioContext = new AudioContext({ sampleRate: SAMPLE_RATE });
+        }
+        
+        // Resume context if suspended (browser policy)
+        if (currentAudioContext.state === "suspended") {
+          currentAudioContext.resume();
+        }
+        
+        // Create buffer and fill with samples
+        const audioBuffer = currentAudioContext.createBuffer(1, BUFFER_SIZE, SAMPLE_RATE);
+        audioBuffer.copyToChannel(samples, 0);
+        
+        // Create source
+        currentSource = currentAudioContext.createBufferSource();
+        currentSource.buffer = audioBuffer;
+        currentSource.loop = loop;
+        currentSource.connect(currentAudioContext.destination);
+        currentSource.start();
+        
+        // Cleanup when done
+        if (!loop) {
+          currentSource.onended = () => {
+            if (currentSource === currentAudioContext._activeSource) {
+              currentSource = null;
+            }
+          };
+        }
+        
+        const waveformText = waveformSelect.options[waveformSelect.selectedIndex].text;
+        statusEl.textContent = `🎵 Playing: ${waveformText} at ${frequencySlider.value}Hz ${loop ? '(looping)' : ''}`;
+      } catch (error) {
+        console.error("Playback error:", error);
+        statusEl.textContent = "Playback error! Check console.";
       }
-      
-      // Resume context if suspended (browser policy)
-      if (currentAudioContext.state === "suspended") {
-        currentAudioContext.resume();
-      }
-      
-      // Create buffer and fill with samples
-      const audioBuffer = currentAudioContext.createBuffer(1, BUFFER_SIZE, SAMPLE_RATE);
-      audioBuffer.copyToChannel(samples, 0);
-      
-      // Create source
-      currentSource = currentAudioContext.createBufferSource();
-      currentSource.buffer = audioBuffer;
-      currentSource.loop = loop;
-      currentSource.connect(currentAudioContext.destination);
-      currentSource.start();
-      
-      // Cleanup when done
-      if (!loop) {
-        currentSource.onended = () => {
-          if (currentSource === currentAudioContext._activeSource) {
-            currentSource = null;
-          }
-        };
-      }
-      
-      statusEl.textContent = `Playing ${waveformSelect.options[waveformSelect.selectedIndex].text} at ${frequencySlider.value}Hz ${loop ? '(looping)' : ''}`;
     }
     
     function stopAudio() {
@@ -202,10 +337,9 @@
         currentSource = null;
       }
       if (currentAudioContext) {
-        // Don't close, just suspend to save CPU
         currentAudioContext.suspend();
       }
-      statusEl.textContent = "Stopped ✓";
+      statusEl.textContent = "⏹️ Stopped - Ready";
     }
 
     // Event listeners
@@ -215,7 +349,7 @@
     
     // Generate initial waveform
     generateWaveform();
-    statusEl.textContent = "Ready ✓ - Select waveform and click Play";
+    statusEl.textContent = "✅ WASM Ready! Select waveform and click Play";
   </script>
 </body>
 </html>
