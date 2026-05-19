@@ -1,13 +1,11 @@
 <!DOCTYPE html>
 <html><body>
-  <h2>WASM Audio</h2>
-  <button id="playBtn">▶ Play 440 Hz tone</button>
+  <h2>WASM Audio - 10 Second Sine Wave</h2>
+  <button id="playBtn">▶ Play 440 Hz tone (10 sec)</button>
   <p id="status">Loading...</p>
 
   <script type="module">
-
-    // ✅ FIX: AssemblyScript needs this imports object
-    // "abort" is called if something crashes inside WASM
+    // AssemblyScript imports
     const imports = {
       env: {
         abort(msg, file, line, col) {
@@ -16,25 +14,29 @@
       }
     };
 
-    // Load the WASM file and pass the imports
+    // Load WASM
     const { instance } = await WebAssembly.instantiateStreaming(
       fetch("build/release.wasm"),
-      imports // ← this was missing before
+      imports
     );
     const wasm = instance.exports;
 
-    // Generate the sine wave inside WASM memory
+    // 10 seconds at 44.1kHz = 441,000 samples
     const SAMPLE_RATE = 44100;
-    const BUFFER_SIZE = 4096;
+    const DURATION_SECONDS = 10;
+    const BUFFER_SIZE = SAMPLE_RATE * DURATION_SECONDS; // 441,000 samples
+
+    // Generate the 10-second sine wave inside WASM memory
+    console.log(`Generating ${BUFFER_SIZE} samples (${DURATION_SECONDS} seconds)...`);
     wasm.generateSineWave(440, SAMPLE_RATE, 0.5);
 
-    // Read the samples out of shared WASM memory
+    // Read samples from shared memory
     const ptr = wasm.getBufferPointer();
     const samples = new Float32Array(wasm.memory.buffer, ptr, BUFFER_SIZE);
 
-    document.getElementById("status").textContent = "Ready ✓";
+    document.getElementById("status").textContent = `Ready ✓ (${DURATION_SECONDS} sec tone)`;
 
-    // Play on click (browsers require a user gesture first)
+    // Play on click
     document.getElementById("playBtn").addEventListener("click", () => {
       const ctx = new AudioContext({ sampleRate: SAMPLE_RATE });
       const buf = ctx.createBuffer(1, BUFFER_SIZE, SAMPLE_RATE);
@@ -43,8 +45,12 @@
       const src = ctx.createBufferSource();
       src.buffer = buf;
       src.connect(ctx.destination);
+      
+      console.log(`Playing ${DURATION_SECONDS} seconds of audio`);
       src.start();
+      
+      // Optional: Show when playback ends
+      src.onended = () => console.log("Playback finished");
     });
-
   </script>
 </body></html>
