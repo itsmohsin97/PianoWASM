@@ -1,8 +1,81 @@
 <!DOCTYPE html>
-<html><body>
-  <h2>WASM Audio - 10 Second Sine Wave</h2>
-  <button id="playBtn">▶ Play 440 Hz tone (10 sec)</button>
-  <p id="status">Loading...</p>
+<html>
+<head>
+  <style>
+    body {
+      font-family: system-ui, sans-serif;
+      padding: 20px;
+      max-width: 600px;
+      margin: 0 auto;
+    }
+    .controls {
+      background: #f0f0f0;
+      padding: 20px;
+      border-radius: 8px;
+      margin: 20px 0;
+    }
+    select, button {
+      font-size: 16px;
+      padding: 8px 16px;
+      margin: 5px;
+    }
+    input[type="range"] {
+      width: 200px;
+      margin: 0 10px;
+    }
+    .volume-control {
+      display: flex;
+      align-items: center;
+      margin: 15px 0;
+    }
+    .frequency-control {
+      margin: 15px 0;
+    }
+    #status {
+      color: green;
+      font-weight: bold;
+    }
+    label {
+      font-weight: bold;
+      margin-right: 10px;
+    }
+  </style>
+</head>
+<body>
+  <h2>🎵 WASM Audio Synthesizer</h2>
+  
+  <div class="controls">
+    <div class="frequency-control">
+      <label>Frequency (Hz):</label>
+      <input type="range" id="frequencySlider" min="20" max="2000" step="1" value="440">
+      <span id="frequencyValue">440 Hz</span>
+    </div>
+
+    <div class="volume-control">
+      <label>Volume:</label>
+      <input type="range" id="volumeSlider" min="0" max="1" step="0.01" value="0.5">
+      <span id="volumeValue">50%</span>
+    </div>
+
+    <div>
+      <label>Waveform:</label>
+      <select id="waveformSelect">
+        <option value="sine">🔊 Sine Wave (Pure tone)</option>
+        <option value="square">⬛ Square Wave (Retro/8-bit)</option>
+        <option value="sawtooth">🪚 Sawtooth Wave (Brassy)</option>
+        <option value="triangle">📐 Triangle Wave (Softer)</option>
+        <option value="noise">🎲 White Noise (Static)</option>
+      </select>
+    </div>
+
+    <div style="margin-top: 20px;">
+      <button id="playBtn">▶ Play (5 seconds)</button>
+      <button id="playLoopBtn">🔄 Play Continuous</button>
+      <button id="stopBtn">⏹️ Stop</button>
+    </div>
+  </div>
+
+  <p id="status">Loading WASM...</p>
 
   <script type="module">
     // AssemblyScript imports
@@ -21,36 +94,128 @@
     );
     const wasm = instance.exports;
 
-    // 10 seconds at 44.1kHz = 441,000 samples
     const SAMPLE_RATE = 44100;
-    const DURATION_SECONDS = 10;
-    const BUFFER_SIZE = SAMPLE_RATE * DURATION_SECONDS; // 441,000 samples
+    const DURATION = 5; // 5 seconds per generation
+    const BUFFER_SIZE = SAMPLE_RATE * DURATION;
 
-    // Generate the 10-second sine wave inside WASM memory
-    console.log(`Generating ${BUFFER_SIZE} samples (${DURATION_SECONDS} seconds)...`);
-    wasm.generateSineWave(440, SAMPLE_RATE, 0.5);
+    let currentAudioContext = null;
+    let currentSource = null;
 
-    // Read samples from shared memory
-    const ptr = wasm.getBufferPointer();
-    const samples = new Float32Array(wasm.memory.buffer, ptr, BUFFER_SIZE);
+    // Get DOM elements
+    const frequencySlider = document.getElementById("frequencySlider");
+    const frequencyValue = document.getElementById("frequencyValue");
+    const volumeSlider = document.getElementById("volumeSlider");
+    const volumeValue = document.getElementById("volumeValue");
+    const waveformSelect = document.getElementById("waveformSelect");
+    const playBtn = document.getElementById("playBtn");
+    const playLoopBtn = document.getElementById("playLoopBtn");
+    const stopBtn = document.getElementById("stopBtn");
+    const statusEl = document.getElementById("status");
 
-    document.getElementById("status").textContent = `Ready ✓ (${DURATION_SECONDS} sec tone)`;
-
-    // Play on click
-    document.getElementById("playBtn").addEventListener("click", () => {
-      const ctx = new AudioContext({ sampleRate: SAMPLE_RATE });
-      const buf = ctx.createBuffer(1, BUFFER_SIZE, SAMPLE_RATE);
-      buf.copyToChannel(samples, 0);
-
-      const src = ctx.createBufferSource();
-      src.buffer = buf;
-      src.connect(ctx.destination);
-      
-      console.log(`Playing ${DURATION_SECONDS} seconds of audio`);
-      src.start();
-      
-      // Optional: Show when playback ends
-      src.onended = () => console.log("Playback finished");
+    // Update display values
+    frequencySlider.addEventListener("input", () => {
+      frequencyValue.textContent = frequencySlider.value + " Hz";
     });
+
+    volumeSlider.addEventListener("input", () => {
+      volumeValue.textContent = Math.round(volumeSlider.value * 100) + "%";
+    });
+
+    // Function to generate waveform using selected type
+    function generateWaveform() {
+      const frequency = parseFloat(frequencySlider.value);
+      const volume = parseFloat(volumeSlider.value);
+      const waveform = waveformSelect.value;
+      
+      // Call the appropriate WASM function
+      switch(waveform) {
+        case "sine":
+          wasm.generateSineWave(frequency, SAMPLE_RATE, volume);
+          break;
+        case "square":
+          wasm.generateSquareWave(frequency, SAMPLE_RATE, volume);
+          break;
+        case "sawtooth":
+          wasm.generateSawtoothWave(frequency, SAMPLE_RATE, volume);
+          break;
+        case "triangle":
+          wasm.generateTriangleWave(frequency, SAMPLE_RATE, volume);
+          break;
+        case "noise":
+          wasm.generateWhiteNoise(volume);
+          break;
+      }
+      
+      // Read samples from memory
+      const ptr = wasm.getBufferPointer();
+      return new Float32Array(wasm.memory.buffer, ptr, BUFFER_SIZE);
+    }
+
+    // Play function
+    function playAudio(loop = false) {
+      // Stop any currently playing audio
+      stopAudio();
+      
+      // Generate fresh samples based on current settings
+      const samples = generateWaveform();
+      
+      // Create audio context if needed
+      if (!currentAudioContext) {
+        currentAudioContext = new AudioContext({ sampleRate: SAMPLE_RATE });
+      }
+      
+      // Resume context if suspended (browser policy)
+      if (currentAudioContext.state === "suspended") {
+        currentAudioContext.resume();
+      }
+      
+      // Create buffer and fill with samples
+      const audioBuffer = currentAudioContext.createBuffer(1, BUFFER_SIZE, SAMPLE_RATE);
+      audioBuffer.copyToChannel(samples, 0);
+      
+      // Create source
+      currentSource = currentAudioContext.createBufferSource();
+      currentSource.buffer = audioBuffer;
+      currentSource.loop = loop;
+      currentSource.connect(currentAudioContext.destination);
+      currentSource.start();
+      
+      // Cleanup when done
+      if (!loop) {
+        currentSource.onended = () => {
+          if (currentSource === currentAudioContext._activeSource) {
+            currentSource = null;
+          }
+        };
+      }
+      
+      statusEl.textContent = `Playing ${waveformSelect.options[waveformSelect.selectedIndex].text} at ${frequencySlider.value}Hz ${loop ? '(looping)' : ''}`;
+    }
+    
+    function stopAudio() {
+      if (currentSource) {
+        try {
+          currentSource.stop();
+        } catch(e) {
+          // Ignore if already stopped
+        }
+        currentSource = null;
+      }
+      if (currentAudioContext) {
+        // Don't close, just suspend to save CPU
+        currentAudioContext.suspend();
+      }
+      statusEl.textContent = "Stopped ✓";
+    }
+
+    // Event listeners
+    playBtn.addEventListener("click", () => playAudio(false));
+    playLoopBtn.addEventListener("click", () => playAudio(true));
+    stopBtn.addEventListener("click", stopAudio);
+    
+    // Generate initial waveform
+    generateWaveform();
+    statusEl.textContent = "Ready ✓ - Select waveform and click Play";
   </script>
-</body></html>
+</body>
+</html>
