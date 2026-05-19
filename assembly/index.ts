@@ -94,8 +94,54 @@ export function generateSineWave(
   volume: f32
 ): void {
   const step: f32 = frequency / sampleRate;
-  
+
   for (let i: i32 = 0; i < BUFFER_SIZE; i++) {
     buffer[i] = Mathf.sin(2.0 * Mathf.PI * step * f32(i)) * volume;
+  }
+}
+
+// ============ PITCH BEND EFFECT ============
+// Applies a pitch bend effect to a base frequency
+export function generatePitchBendSound(
+  startFrequency: f32,
+  endFrequency: f32,
+  sampleRate: f32,
+  volume: f32,
+  bendDuration: f32,
+  totalDuration: f32
+): void {
+  const numSamples: i32 = i32(sampleRate * totalDuration);
+  const bendSamples: i32 = i32(sampleRate * bendDuration);
+
+  let phase: f32 = 0.0;
+
+  for (let i: i32 = 0; i < numSamples && i < BUFFER_SIZE; i++) {
+    let frequency: f32 = startFrequency;
+
+    // Apply linear pitch bend for bendDuration
+    if (i < bendSamples) {
+      const progress: f32 = f32(i) / f32(bendSamples);
+      frequency = startFrequency + (endFrequency - startFrequency) * progress;
+    } else {
+      frequency = endFrequency;
+    }
+
+    // Apply envelope
+    const time: f32 = f32(i) / sampleRate;
+    let envelope: f32 = 1.0;
+
+    if (time < 0.01) {
+      envelope = time / 0.01; // Attack
+    } else if (time < totalDuration - 0.1) {
+      envelope = 1.0; // Sustain
+    } else {
+      envelope = (totalDuration - time) / 0.1; // Release
+    }
+
+    // Generate sine wave with varying frequency
+    phase += 2.0 * Mathf.PI * frequency / sampleRate;
+    let sample: f32 = Mathf.sin(phase) * envelope;
+
+    buffer[i] = sample * volume;
   }
 }

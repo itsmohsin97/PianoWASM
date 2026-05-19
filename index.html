@@ -128,7 +128,7 @@
   </style>
 </head>
 <body>
-  <h2>🎹 WASM Advanced Synthesizer with Piano & Guitar 🎸</h2>
+  <h2>🎹 WASM Advanced Synthesizer with Piano, Guitar & Pitch Bend 🎸⬆️⬇️</h2>
   
   <div class="instruments">
     <div class="instrument-card" data-instrument="piano">
@@ -142,9 +142,9 @@
       <p>Karplus-Strong (Plucked string)</p>
     </div>
     <div class="instrument-card" data-instrument="sine">
-      <div class="instrument-icon">🔊</div>
-      <h3>Sine Wave</h3>
-      <p>Pure electronic tone</p>
+      <div class="instrument-icon">⬆️⬇️</div>
+      <h3>Pitch Bend</h3>
+      <p>Sliding pitch effect</p>
     </div>
   </div>
 
@@ -158,6 +158,16 @@
       <label>Reverb (Room size):</label>
       <input type="range" id="reverbSlider" min="0" max="0.5" step="0.01" value="0.1">
       <span id="reverbValue">10%</span>
+    </div>
+    <div>
+      <label>Pitch Bend Amount (cents):</label>
+      <input type="range" id="pitchBendSlider" min="0" max="1200" step="10" value="200">
+      <span id="pitchBendValue">200¢</span>
+    </div>
+    <div>
+      <label>Pitch Bend Duration (ms):</label>
+      <input type="range" id="pitchBendDurationSlider" min="50" max="2000" step="50" value="500">
+      <span id="pitchBendDurationValue">500ms</span>
     </div>
   </div>
 
@@ -192,6 +202,8 @@
     let currentAudioContext = null;
     let activeSources = new Map(); // Track active notes
     let currentReverb = 0.1;
+    let currentPitchBend = 200; // cents
+    let currentPitchBendDuration = 500; // ms
     
     // Note frequencies (C4 to B4)
     const notes = [
@@ -302,6 +314,44 @@
       const samples = new Float32Array(wasm.memory.buffer, ptr, BUFFER_SIZE);
       return samples.slice(0, numSamples);
     }
+
+    // Convert cents to frequency ratio
+    function centsToFrequencyRatio(cents) {
+      return Math.pow(2, cents / 1200);
+    }
+
+    // Generate sound with pitch bend
+    function generatePitchBendSound(frequency, volume, duration = 2.0) {
+      const bendDuration = currentPitchBendDuration / 1000; // Convert to seconds
+      const centsToShift = currentPitchBend;
+      const frequencyRatio = centsToFrequencyRatio(centsToShift);
+      const endFrequency = frequency * frequencyRatio;
+
+      const numSamples = Math.floor(SAMPLE_RATE * duration);
+      const ptr = wasm.getBufferPointer();
+      const samples = new Float32Array(wasm.memory.buffer, ptr, BUFFER_SIZE);
+
+      // Call WASM pitch bend generator
+      wasm.generatePitchBendSound(frequency, endFrequency, SAMPLE_RATE, volume, bendDuration, duration);
+
+      // Apply reverb
+      if (currentReverb > 0) {
+        const reverbSamples = new Float32Array(numSamples);
+        const reverbAmount = currentReverb;
+        const delaySamples = Math.floor(SAMPLE_RATE * 0.05); // 50ms delay
+
+        for (let i = 0; i < numSamples; i++) {
+          let sample = samples[i];
+          if (i > delaySamples) {
+            sample += reverbSamples[i - delaySamples] * reverbAmount;
+          }
+          reverbSamples[i] = sample;
+          samples[i] = sample * (1 - reverbAmount * 0.3);
+        }
+      }
+
+      return samples.slice(0, numSamples);
+    }
     
     // Play a note
     async function playNote(frequency) {
@@ -323,7 +373,7 @@
       // Generate sound based on selected instrument
       let samples;
       let duration = 2.0; // Default duration
-      
+
       switch(currentInstrument) {
         case "piano":
           samples = generatePianoSound(frequency, volume, duration);
@@ -332,7 +382,7 @@
           samples = generateGuitarSound(frequency, volume, duration);
           break;
         default:
-          samples = generateSineWave(frequency, volume, duration);
+          samples = generatePitchBendSound(frequency, volume, duration);
       }
       
       // Create buffer and play
@@ -415,10 +465,20 @@
     document.getElementById("volumeSlider").addEventListener("input", (e) => {
       document.getElementById("volumeValue").textContent = Math.round(e.target.value * 100) + "%";
     });
-    
+
     document.getElementById("reverbSlider").addEventListener("input", (e) => {
       currentReverb = parseFloat(e.target.value);
       document.getElementById("reverbValue").textContent = Math.round(currentReverb * 100) + "%";
+    });
+
+    document.getElementById("pitchBendSlider").addEventListener("input", (e) => {
+      currentPitchBend = parseFloat(e.target.value);
+      document.getElementById("pitchBendValue").textContent = Math.round(currentPitchBend) + "¢";
+    });
+
+    document.getElementById("pitchBendDurationSlider").addEventListener("input", (e) => {
+      currentPitchBendDuration = parseFloat(e.target.value);
+      document.getElementById("pitchBendDurationValue").textContent = Math.round(currentPitchBendDuration) + "ms";
     });
     
     // Initialize
